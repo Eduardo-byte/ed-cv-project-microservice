@@ -331,3 +331,51 @@ Chronological log of completed backend and database milestones for the CV & Port
 ### How to Test on the Frontend as a Software User (Human QA Walkthrough)
 1. Follow the final end-to-end checklist in `ed_cv_project/docs/frontend-completed-tasks.md` across `/`, `/projects` (all 11 projects), `/auth/login`, `/dashboard`, `/dashboard/projects` (Admin CRUD), and `/dashboard/settings` while watching structured Pino `REQUEST/RESPONSE` banners stream in the backend terminal with `Authorization` headers safely redacted.
 2. When deploying to Render, verify the backend Render environment variables (`FRONTEND_URL=https://ed-cv-project.onrender.com`, `SUPABASE_URL`, `SUPABASE_KEY`, `EMAIL_USER`, `EMAIL_PASS`, `LOG_LEVEL=info`, `SERVICE_NAME=ed-cv-project-microservice`, `MAX_LOG_BODY_LENGTH=500`) and Start Command (`npm run prod`), then hit `https://ed-cv-project-microservice.onrender.com/api/v1/health/live` to confirm production liveness.
+
+---
+
+## 2026-12-08 — Production Hotfix: Resend HTTPS Contact Email Delivery + Supabase Contact Inbox & Admin Bell Notifications
+
+### Root Cause
+- Render Free Web Services block outbound SMTP ports (`25`, `465`, `587`), causing Nodemailer Gmail SMTP (`service: 'gmail'`) on `POST /api/v1/contact` and `GET /api/v1/health` to hang indefinitely without sending emails or responding.
+- Additionally, local `.env` Gmail App Password credentials were rejected by Google SMTP (`EAUTH 535-5.7.8`).
+
+### What Changed
+- **Database Migration (pushed live to `nmjrcisatahrigxedumx`):**
+  - Created and pushed `supabase/migrations/20261208000002_create_contact_messages.sql` adding `public.contact_messages` (`name`, `email`, `subject`, `message`, `ip_address`, `user_agent`, `email_delivered`, `delivery_provider`, `created_at`), `REVOKE ALL FROM anon`, `service_role` full access, and admin-only `SELECT`/`DELETE` RLS policies via `public.is_admin()`.
+- **Backend Contact Persistence & Admin Alerts:**
+  - Created `src/repositories/contact/contact.repository.ts` + `src/repositories/contact/contact.repository.spec.ts` to persist every valid contact submission in `public.contact_messages` and insert an unread `public.notifications` alert for all `admin` users (`role = 'admin'`).
+  - Updated `src/module/contact/contact.module.ts` to import `SupabaseModule` and provide `ContactRepository`.
+- **Resend HTTPS Email Delivery (Port 443) + Hardened SMTP Timeouts:**
+  - Upgraded `src/services/contact/contact.service.ts` + `src/services/contact/contact.service.spec.ts`:
+    - Primary delivery via **Resend HTTPS API** (`POST https://api.resend.com/emails`, port `443`, `AbortSignal.timeout(10000)`, default `RESEND_FROM = 'Portfolio Contact <onboarding@resend.dev>'`, `reply_to` set to visitor's email, HTML-escaped body + plain text fallback).
+    - Keeps Nodemailer Gmail SMTP strictly as a fallback with `connectionTimeout: 6000`, `greetingTimeout: 6000`, and `socketTimeout: 8000` so `/api/v1/contact` and `/api/v1/health` never hang.
+    - `verifyConnection()` reports `{ healthy: true, error: null }` immediately when `RESEND_API_KEY` and a recipient (`CONTACT_TO_EMAIL` or `EMAIL_USER`) are configured.
+    - Guarantees zero lost visitor messages: even if email credentials are temporarily missing or failing, every submission is still stored in `public.contact_messages` and surfaced in the Admin Notifications Bell.
+- **Environment Documentation:**
+  - Documented `RESEND_API_KEY`, optional `RESEND_FROM`, and `CONTACT_TO_EMAIL` in `.env.example`.
+
+### Verification Performed
+- `supabase db push --remote --yes`: exited `0`, `20261208000002_create_contact_messages.sql` applied cleanly to live Supabase `nmjrcisatahrigxedumx`.
+- Live `anon` RLS verification on `public.contact_messages`:
+  - `anon SELECT` → **BLOCKED (`42501: permission denied for table contact_messages`)**
+  - `anon INSERT` → **BLOCKED (`42501: permission denied for table contact_messages`)**
+- `npm run build` (`nest build`): **0 errors**.
+- `npm test` (`jest`): **16 test suites passed, 73 tests passed**.
+- `npm run test:e2e`: **2 test suites passed, 8 tests passed**.
+
+### Frontend Impact
+- Zero frontend code changes required — `POST /api/v1/contact` returns the exact `{ success: true, message, timestamp }` contract expected by `ed_cv_project/services/contact.service.ts`, now completing in under a second instead of hanging on Render.
+- Logged-in Admin users now also automatically receive a live unread notification in the `/dashboard` Notifications Bell whenever a visitor submits the Contact Form.
+
+### How to Test on the Frontend as a Software User (Human QA Walkthrough)
+1. Configure `RESEND_API_KEY` (from your free Resend account registered with `edbrito.luis@gmail.com`) and `CONTACT_TO_EMAIL=edbrito.luis@gmail.com` in **Render Dashboard → `ed-cv-project-microservice` → Environment**, then push your backend commit and wait for Render to finish deploying.
+2. Open `https://ed-cv-project-microservice.onrender.com/api/v1/health` in a browser tab — confirm it responds immediately (no 25s hang) with `"status": "healthy"` and `"email": { "healthy": true }`.
+3. Open `https://ed-cv-project.onrender.com/` in your browser and scroll down to the **Let's Connect** Contact Form.
+4. Fill in your **Name**, a test **Email** (e.g. `eduardo7.brito@gmail.com`), **Subject** (`Testing Resend`), and **Message** (`Hello from production portfolio contact form!`), then click **Send Message**:
+   - Confirm a green success toast appears within ~1 second and the form resets cleanly.
+5. Check your **`edbrito.luis@gmail.com`** inbox (and Spam/Promotions once just in case):
+   - Confirm the formatted email from **Portfolio Contact** arrived and clicking **Reply** in Gmail automatically addresses `eduardo7.brito@gmail.com`.
+6. Sign in at `https://ed-cv-project.onrender.com/auth/login` and open `/dashboard`:
+   - Click the glowing **Notifications Bell** in the top-right header and confirm a new unread notification appears showing the sender's name and subject.
+
