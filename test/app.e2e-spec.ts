@@ -82,4 +82,11 @@ describe('App Security & Bootstrap (e2e)', () => {
     expect(response.body.statusCode).toBe(400);
     expect(typeof response.body.message).toBe('string');
   });
+
+  it('rejects unauthenticated requests to admin /api/v1/contact/messages endpoints with 401', async () => {
+    await request(app.getHttpServer()).get('/api/v1/contact/messages').expect(401);
+    await request(app.getHttpServer())
+      .delete('/api/v1/contact/messages/11111111-1111-4111-8111-111111111111')
+      .expect(401);
+  });
 });

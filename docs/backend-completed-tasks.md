@@ -379,3 +379,32 @@ Chronological log of completed backend and database milestones for the CV & Port
 6. Sign in at `https://ed-cv-project.onrender.com/auth/login` and open `/dashboard`:
    - Click the glowing **Notifications Bell** in the top-right header and confirm a new unread notification appears showing the sender's name and subject.
 
+---
+
+## 2026-12-09 — Enhancement Task 5: Admin Contact Inbox API (`GET /api/v1/contact/messages` & `DELETE /api/v1/contact/messages/:id`)
+
+### What Changed
+- **DTOs (`src/models/contact.dto.ts`):** Added `CONTACT_DELIVERY_PROVIDERS`, `ContactDeliveryProvider`, `ContactMessageDto`, and `DeleteContactMessageResponseDto`.
+- **Mapper (`src/mappers/contact/contact.mapper.ts` + `contact.mapper.spec.ts`):** Created pure `ContactMapper` (`toDomain`, `entityToListDto`) mapping `snake_case` `public.contact_messages` rows to camelCase `ContactMessageDto` without leaking raw `ip_address` / `user_agent` metadata and normalizing delivery providers safely.
+- **Repository (`src/repositories/contact/contact.repository.ts` + `contact.repository.spec.ts`):** Added `findAll()` (ordered `created_at DESC`) and `deleteById(id)` (returning `404` `ContactException` when not found, `500` on database failures).
+- **Service (`src/services/contact/contact.service.ts` + `contact.service.spec.ts`):** Added `getMessages()` and `deleteMessage(id)` delegating cleanly to `ContactRepository`.
+- **Controller (`src/controllers/contact/contact.controller.ts` + `contact.controller.spec.ts`):** Added `@Roles('admin') @Get('messages')` and `@Roles('admin') @Delete('messages/:id')` (`ParseUUIDPipe`) while preserving `@Public() @Post()` for visitor contact form submissions.
+- **E2E Security Test (`test/app.e2e-spec.ts`):** Verified both `GET /api/v1/contact/messages` and `DELETE /api/v1/contact/messages/:id` reject unauthenticated requests with `401 Unauthorized`.
+
+### Verification Performed
+- `npm run build` (`nest build`): **0 errors**.
+- `npm test` (`jest`): **17 test suites passed, 80 tests passed**.
+- `npm run test:e2e`: **2 test suites passed, 9 tests passed**.
+
+### Frontend Impact
+- Powers the new `/dashboard/messages` Admin Contact Inbox in `ed_cv_project` (`services/contact.service.ts` via `authFetch`), allowing workspace admins to search, inspect, reply to (`mailto:`), and permanently delete stored portfolio inquiries.
+
+### How to Test on the Frontend as a Software User (Human QA Walkthrough)
+1. Restart (or let watch-mode reload) `ed-cv-project-microservice` (and push to Render when ready to deploy), then open `http://localhost:5173/` (or `https://ed-cv-project.onrender.com/`).
+2. Submit a quick test inquiry in the **Get In Touch** form on `/` (confirm the green success toast appears).
+3. Sign in as your Admin account (`edbrito.luis@gmail.com`) at `/auth/login` and click **Messages** in the left dashboard sidebar (`/dashboard/messages`):
+   - Confirm your test message appears at the top of the inbox list with sender name, email, date, and delivery badge (`Emailed` / `Saved`).
+   - Click a message to read the full body on the right, test the **Search** input to filter messages, click **Reply via Email** to confirm your mail client opens pre-addressed with `Re: <Subject>`, and click **Delete** → **Delete Message** in the confirmation dialog to verify deletion removes the row cleanly and shows `"Message deleted."`.
+4. Confirm that visiting `/dashboard/messages` while logged out redirects immediately to `/auth/login` (and that non-admin users see the **"Admin access required"** guard instead of any messages).
+
+

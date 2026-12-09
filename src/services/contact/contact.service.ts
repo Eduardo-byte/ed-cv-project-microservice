@@ -4,7 +4,9 @@ import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import { ContactException } from 'src/exceptions/contact/contact.exception';
 import {
+  ContactMessageDto,
   ContactResponseDto,
+  DeleteContactMessageResponseDto,
   EmailHealthStatus,
   SendContactDto,
 } from 'src/models/contact.dto';
@@ -151,6 +153,28 @@ export class ContactService {
       'We could not send your message right now. Please try again later.',
       HttpStatus.INTERNAL_SERVER_ERROR,
     );
+  }
+
+  async getMessages(): Promise<ContactMessageDto[]> {
+    if (!this.contactRepository) {
+      return [];
+    }
+    return this.contactRepository.findAll();
+  }
+
+  async deleteMessage(id: string): Promise<DeleteContactMessageResponseDto> {
+    if (!this.contactRepository) {
+      throw new ContactException(
+        'Contact inbox is unavailable right now.',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+
+    await this.contactRepository.deleteById(id);
+    return {
+      success: true,
+      message: 'Message deleted.',
+    };
   }
 
   async verifyConnection(): Promise<EmailHealthStatus> {

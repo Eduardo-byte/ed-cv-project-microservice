@@ -1,8 +1,25 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { Public } from 'src/auth/auth.public.decorator';
-import { ContactResponseDto, SendContactDto } from 'src/models/contact.dto';
+import { Roles } from 'src/auth/auth.roles.decorator';
+import {
+  ContactMessageDto,
+  ContactResponseDto,
+  DeleteContactMessageResponseDto,
+  SendContactDto,
+} from 'src/models/contact.dto';
 import { ContactService } from 'src/services/contact/contact.service';
 
 @Controller('contact')
@@ -21,5 +38,19 @@ export class ContactController {
       ipAddress: request.ip,
       userAgent: request.get('user-agent') ?? undefined,
     });
+  }
+
+  @Get('messages')
+  @Roles('admin')
+  async getContactMessages(): Promise<ContactMessageDto[]> {
+    return this.contactService.getMessages();
+  }
+
+  @Delete('messages/:id')
+  @Roles('admin')
+  async deleteContactMessage(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DeleteContactMessageResponseDto> {
+    return this.contactService.deleteMessage(id);
   }
 }

@@ -243,4 +243,51 @@ describe('ContactService', () => {
       });
     });
   });
+
+  describe('getMessages & deleteMessage', () => {
+    it('returns stored messages from ContactRepository', async () => {
+      const mockFindAll = jest.fn().mockResolvedValueOnce([
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          name: 'Jane',
+          email: 'jane@example.com',
+          subject: 'Hello',
+          message: 'Looking to hire.',
+          emailDelivered: true,
+          deliveryProvider: 'resend',
+          createdAt: '2026-12-09T10:00:00.000Z',
+        },
+      ]);
+      const service = await buildService(
+        {},
+        {
+          findAll: mockFindAll,
+          deleteById: jest.fn(),
+        } as unknown as Partial<ContactRepository>,
+      );
+
+      const messages = await service.getMessages();
+
+      expect(messages).toHaveLength(1);
+      expect(messages[0].name).toBe('Jane');
+      expect(mockFindAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('deletes a message via ContactRepository and returns success envelope', async () => {
+      const mockDeleteById = jest.fn().mockResolvedValueOnce(undefined);
+      const service = await buildService(
+        {},
+        {
+          findAll: jest.fn(),
+          deleteById: mockDeleteById,
+        } as unknown as Partial<ContactRepository>,
+      );
+
+      await expect(service.deleteMessage('11111111-1111-4111-8111-111111111111')).resolves.toEqual({
+        success: true,
+        message: 'Message deleted.',
+      });
+      expect(mockDeleteById).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111');
+    });
+  });
 });

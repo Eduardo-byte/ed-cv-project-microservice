@@ -40,6 +40,30 @@ export class SendContactDto {
   message!: string;
 }
 
+export const CONTACT_DELIVERY_PROVIDERS = [
+  'resend',
+  'smtp',
+  'supabase_only',
+  'none',
+] as const;
+export type ContactDeliveryProvider = (typeof CONTACT_DELIVERY_PROVIDERS)[number];
+
+export interface ContactMessageDto {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  emailDelivered: boolean;
+  deliveryProvider: ContactDeliveryProvider;
+  createdAt: string;
+}
+
+export interface DeleteContactMessageResponseDto {
+  success: true;
+  message: string;
+}
+
 export interface ContactResponseDto {
   success: true;
   message: string;
