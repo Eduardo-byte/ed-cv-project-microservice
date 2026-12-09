@@ -442,5 +442,40 @@ Chronological log of completed backend and database milestones for the CV & Port
    - Confirm **`Download App (APK)`** (and **`Download Android App (APK)`** on `/cv`) appears cleanly on all three views alongside the GitHub Source Code link.
 4. *(On an Android phone)* Tap **Download App (APK)** from your live Render portfolio URL and confirm Android recognizes the `cadence.apk` package cleanly for installation.
 
+---
+
+## 2026-12-09 — Fix: Migrate Cadence APK (131 MB) to Permanent GitHub Releases CDN & Clean Git Tracking
+
+### Root Cause
+- The updated `public/cadence.apk` grew to **131 MB**, exceeding GitHub's hard 100 MB per-file push limit and blocking commits in GitHub Desktop.
+
+### What Changed
+- **Git & Disk Cleanup:**
+  - Deleted `public/cadence.apk` from the repo (`git rm -f public/cadence.apk`) and added `public/*.apk` and `*.apk` to `.gitignore` so future mobile builds never bloat git or block pushes.
+- **Database Migration (pushed live to `nmjrcisatahrigxedumx`):**
+  - Created and pushed `supabase/migrations/20261209000001_point_cadence_to_github_releases.sql` pointing Cadence's `live_url` to the permanent GitHub Releases latest CDN URL: `https://github.com/Eduardo-byte/ed-cv-project-microservice/releases/latest/download/cadence.apk`.
+- **Backend Redirect Upgrade:**
+  - Updated `src/services/download/download.service.ts` + `download.service.spec.ts` and `src/controllers/download/download.controller.ts` + `download.controller.spec.ts` so `@Public() GET /api/v1/downloads/cadence.apk` issues a clean `302 Found` redirect to `CADENCE_APK_DOWNLOAD_URL` (validated as `http(s)://`, defaulting to the permanent GitHub Releases URL).
+  - Documented optional `CADENCE_APK_DOWNLOAD_URL` in `.env.example` and updated `test/app.e2e-spec.ts` to assert the `302` redirect.
+
+### Verification Performed
+- Verified live GitHub Releases URL returns `HTTP/2 200`, `content-type: application/vnd.android.package-archive`, `content-disposition: attachment; filename=cadence.apk`, `content-length: 136921107` (131 MB).
+- `supabase db push --remote --yes`: exited `0`, migration applied cleanly to live Supabase.
+- `npm run build` (`nest build`): **0 errors**.
+- `npm test` (`jest`): **19 test suites passed, 85 tests passed**.
+- `npm run test:e2e`: **2 test suites passed, 10 tests passed**.
+- Live `HEAD http://localhost:3001/api/v1/downloads/cadence.apk`: **`302 Found`** → `https://github.com/Eduardo-byte/ed-cv-project-microservice/releases/latest/download/cadence.apk`.
+
+### Frontend Impact
+- All **Download App (APK)** buttons across Home (`/`), `/projects`, the Case Study drawer, and `/cv` now download the 131 MB `cadence.apk` directly from GitHub's global CDN (faster downloads, zero Render bandwidth/RAM load, and automatic updates whenever a new GitHub Release is published).
+
+### How to Test on the Frontend as a Software User (Human QA Walkthrough)
+1. Open GitHub Desktop on `ed-cv-project-microservice` and confirm the "Files Too Large" warning is completely gone (`public/cadence.apk` shows cleanly as deleted, and pushing succeeds cleanly).
+2. Open `http://localhost:5173/` (or `https://ed-cv-project.onrender.com/`) and scroll to **Cadence — Couples Financial Planning & Local-First AI Copilot** (also check `/projects`, the Case Study drawer, and `/cv`):
+   - Hover over **`Download App (APK)`** and confirm it points straight to `https://github.com/Eduardo-byte/ed-cv-project-microservice/releases/latest/download/cadence.apk`.
+   - Click **`Download App (APK)`** and confirm your browser immediately downloads the full **131 MB `cadence.apk`** from GitHub's CDN with zero errors.
+3. Also test visiting `http://localhost:3001/api/v1/downloads/cadence.apk` (or your live Render `/api/v1/downloads/cadence.apk`) directly in a browser tab — confirm it redirects seamlessly (`302`) and starts downloading `cadence.apk`.
+
+
 
 

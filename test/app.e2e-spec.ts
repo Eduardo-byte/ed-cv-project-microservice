@@ -90,13 +90,13 @@ describe('App Security & Bootstrap (e2e)', () => {
       .expect(401);
   });
 
-  it('exposes public HEAD /api/v1/downloads/cadence.apk with Android APK headers', async () => {
+  it('redirects public GET /api/v1/downloads/cadence.apk to GitHub Releases CDN', async () => {
     const response = await request(app.getHttpServer())
-      .head('/api/v1/downloads/cadence.apk')
-      .expect(200);
+      .get('/api/v1/downloads/cadence.apk')
+      .expect(302);
 
-    expect(response.headers['content-type']).toContain('application/vnd.android.package-archive');
-    expect(response.headers['content-disposition']).toBe('attachment; filename="cadence.apk"');
-    expect(Number(response.headers['content-length'])).toBeGreaterThan(0);
+    expect(response.headers.location).toBe(
+      'https://github.com/Eduardo-byte/ed-cv-project-microservice/releases/latest/download/cadence.apk',
+    );
   });
 });

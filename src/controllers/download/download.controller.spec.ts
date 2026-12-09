@@ -1,5 +1,4 @@
-import { Readable } from 'stream';
-import { StreamableFile } from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DownloadService } from 'src/services/download/download.service';
 import { DownloadController } from './download.controller';
@@ -7,7 +6,7 @@ import { DownloadController } from './download.controller';
 describe('DownloadController', () => {
   let controller: DownloadController;
   const mockDownloadService = {
-    getAllowedAsset: jest.fn(),
+    getRedirectUrl: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -21,24 +20,17 @@ describe('DownloadController', () => {
     controller = module.get<DownloadController>(DownloadController);
   });
 
-  it('returns a StreamableFile configured for Android APK attachment download', () => {
-    const stream = Readable.from(['apk-bytes']);
-    mockDownloadService.getAllowedAsset.mockReturnValueOnce({
-      stream,
-      filename: 'cadence.apk',
-      contentType: 'application/vnd.android.package-archive',
-      sizeBytes: 9,
-    });
+  it('redirects cadence.apk downloads to the configured GitHub Releases URL', () => {
+    const releaseUrl =
+      'https://github.com/Eduardo-byte/ed-cv-project-microservice/releases/latest/download/cadence.apk';
+    mockDownloadService.getRedirectUrl.mockReturnValueOnce(releaseUrl);
 
     const result = controller.downloadCadenceApk();
 
-    expect(result).toBeInstanceOf(StreamableFile);
-    expect(mockDownloadService.getAllowedAsset).toHaveBeenCalledWith('cadence.apk');
-    expect(result.getHeaders()).toEqual({
-      type: 'application/vnd.android.package-archive',
-      disposition: 'attachment; filename="cadence.apk"',
-      length: 9,
+    expect(mockDownloadService.getRedirectUrl).toHaveBeenCalledWith('cadence.apk');
+    expect(result).toEqual({
+      url: releaseUrl,
+      statusCode: HttpStatus.FOUND,
     });
-    stream.destroy();
   });
 });

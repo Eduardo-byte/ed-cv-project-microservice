@@ -1,4 +1,4 @@
-import { Controller, Get, Header, StreamableFile } from '@nestjs/common';
+import { Controller, Get, Header, HttpStatus, Redirect } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from 'src/auth/auth.public.decorator';
 import { DownloadService } from 'src/services/download/download.service';
@@ -9,15 +9,13 @@ export class DownloadController {
 
   @Public()
   @Get('cadence.apk')
-  @Throttle({ default: { ttl: 60000, limit: 20 } })
-  @Header('Cache-Control', 'public, max-age=3600')
-  downloadCadenceApk(): StreamableFile {
-    const asset = this.downloadService.getAllowedAsset('cadence.apk');
-
-    return new StreamableFile(asset.stream, {
-      type: asset.contentType,
-      disposition: `attachment; filename="${asset.filename}"`,
-      length: asset.sizeBytes,
-    });
+  @Throttle({ default: { ttl: 60000, limit: 30 } })
+  @Header('Cache-Control', 'no-cache')
+  @Redirect()
+  downloadCadenceApk(): { url: string; statusCode: number } {
+    return {
+      url: this.downloadService.getRedirectUrl('cadence.apk'),
+      statusCode: HttpStatus.FOUND,
+    };
   }
 }

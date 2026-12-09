@@ -26,3 +26,7 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+
+# Large mobile binaries (hosted on GitHub Releases instead of git)
+public/*.apk
+*.apk
