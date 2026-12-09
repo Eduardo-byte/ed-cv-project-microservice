@@ -407,4 +407,40 @@ Chronological log of completed backend and database milestones for the CV & Port
    - Click a message to read the full body on the right, test the **Search** input to filter messages, click **Reply via Email** to confirm your mail client opens pre-addressed with `Re: <Subject>`, and click **Delete** → **Delete Message** in the confirmation dialog to verify deletion removes the row cleanly and shows `"Message deleted."`.
 4. Confirm that visiting `/dashboard/messages` while logged out redirects immediately to `/auth/login` (and that non-admin users see the **"Admin access required"** guard instead of any messages).
 
+---
+
+## 2026-12-09 — Feature: Cadence Android APK Streaming Download Endpoint & Project Rename Migration
+
+### What Changed
+- **Database Migration (pushed live to `nmjrcisatahrigxedumx`):**
+  - Created and pushed `supabase/migrations/20261209000000_update_cadence_project_and_apk.sql`, renaming the personal Finance App row to **`Cadence — Couples Financial Planning & Local-First AI Copilot`** and setting `live_url = 'https://ed-cv-project-microservice.onrender.com/api/v1/downloads/cadence.apk'`.
+- **NestJS Streaming `download` Vertical Slice ("one file, one folder"):**
+  - Created `src/exceptions/download/download.exception.ts`.
+  - Created `src/services/download/download.service.ts` + `download.service.spec.ts` using a strict allowlist (`cadence.apk`), constant-memory `fs.createReadStream` from `<cwd>/public/cadence.apk`, exact byte length via `fs.statSync`, and `404` `DownloadException` protection against path traversal or missing files.
+  - Created `src/controllers/download/download.controller.ts` + `download.controller.spec.ts` exposing `@Public() @Get('cadence.apk')` (rate-limited to 20 req/min, `Cache-Control: public, max-age=3600`) returning NestJS `StreamableFile` with `Content-Type: application/vnd.android.package-archive` and `Content-Disposition: attachment; filename="cadence.apk"`.
+  - Created `src/module/download/download.module.ts` and registered it in `src/app.module.ts`.
+- **Logger Hardening & E2E Test:**
+  - Added a `Buffer.isBuffer(data)` safety guard to `src/middleware/request-logger.middleware.ts` so binary payloads can never bloat log output.
+  - Extended `test/app.e2e-spec.ts` to verify `HEAD /api/v1/downloads/cadence.apk` returns `200 OK` with Android APK MIME type, attachment disposition, and byte length.
+
+### Verification Performed
+- `supabase db push --remote --yes`: exited `0`, migration applied cleanly to live Supabase.
+- `npm run build` (`nest build`): **0 errors**.
+- `npm test` (`jest`): **19 test suites passed, 83 tests passed**.
+- `npm run test:e2e`: **2 test suites passed, 10 tests passed**.
+- Live `HEAD http://localhost:3001/api/v1/downloads/cadence.apk`: **`200 OK`**, `Content-Type: application/vnd.android.package-archive`, `Content-Disposition: attachment; filename="cadence.apk"`, `Content-Length: 81953003` (78 MB).
+
+### Frontend Impact
+- Powers the new **Download App (APK)** CTA across Home (`/`), `/projects`, the Cadence Case Study drawer, and `/cv` in `ed_cv_project` (automatically resolving against local `:3001` in dev and Render in production).
+
+### How to Test on the Frontend as a Software User (Human QA Walkthrough)
+1. Ensure both `ed-cv-project-microservice` (with `public/cadence.apk`) and `ed_cv_project` are running locally (or pushed to Render).
+2. Open `http://localhost:5173/` (or `https://ed-cv-project.onrender.com/`) and scroll to **Selected Flagship Systems**:
+   - Confirm the first card now reads **`Cadence — Couples Financial Planning & Local-First AI Copilot`**.
+   - Click **`Download App (APK)`** and confirm your browser immediately begins downloading **`cadence.apk`** (~78 MB) with zero errors.
+3. Open `/projects`, click **Case Study** on **Cadence**, and also open `/cv`:
+   - Confirm **`Download App (APK)`** (and **`Download Android App (APK)`** on `/cv`) appears cleanly on all three views alongside the GitHub Source Code link.
+4. *(On an Android phone)* Tap **Download App (APK)** from your live Render portfolio URL and confirm Android recognizes the `cadence.apk` package cleanly for installation.
+
+
 
