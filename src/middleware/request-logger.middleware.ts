@@ -82,6 +82,10 @@ function serializeAndTruncateBody(data: unknown, maxLength: number): string {
     return 'empty';
   }
 
+  if (Buffer.isBuffer(data)) {
+    return `<Buffer ${data.length} bytes>`;
+  }
+
   let bodyStr: string;
   if (typeof data === 'string') {
     try {

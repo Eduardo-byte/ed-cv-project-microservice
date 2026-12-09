@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from 'src/auth/auth.module';
 import { requestLogger } from 'src/middleware/request-logger.middleware';
 import { ContactModule } from 'src/module/contact/contact.module';
+import { DownloadModule } from 'src/module/download/download.module';
 import { HealthModule } from 'src/module/health/health.module';
 import { ProjectModule } from 'src/module/project/project.module';
 import { SupabaseModule } from 'src/module/supabase/supabase.module';
@@ -26,6 +27,7 @@ import { UserModule } from './module/user/user.module';
     UserModule,
     NotificationModule,
     ContactModule,
+    DownloadModule,
     HealthModule,
     ProjectModule,
   ],

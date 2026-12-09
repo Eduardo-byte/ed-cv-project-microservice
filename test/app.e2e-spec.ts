@@ -89,4 +89,14 @@ describe('App Security & Bootstrap (e2e)', () => {
       .delete('/api/v1/contact/messages/11111111-1111-4111-8111-111111111111')
       .expect(401);
   });
+
+  it('exposes public HEAD /api/v1/downloads/cadence.apk with Android APK headers', async () => {
+    const response = await request(app.getHttpServer())
+      .head('/api/v1/downloads/cadence.apk')
+      .expect(200);
+
+    expect(response.headers['content-type']).toContain('application/vnd.android.package-archive');
+    expect(response.headers['content-disposition']).toBe('attachment; filename="cadence.apk"');
+    expect(Number(response.headers['content-length'])).toBeGreaterThan(0);
+  });
 });
